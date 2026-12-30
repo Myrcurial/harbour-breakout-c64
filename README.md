@@ -17,10 +17,12 @@ Breakout with an 8-bit home computer look, made for the Commodore Callback 8020.
 | 3 | Switch between C64 blue and green phosphor |
 | # | Sound on or off |
 
-Tilt mode is selected when a new game starts. The first sensor reading becomes
-the neutral pose. Press 1 while holding the phone comfortably to recalibrate.
-Small movements are filtered. If the sensor is unavailable, press * to switch
-to keypad mode.
+Tilt mode is the default. The selected control mode is saved and preserved
+across new games. The modes are exclusive: tilt controls are ignored in keypad
+mode, and keypad movement and serving are ignored in tilt mode. The first
+accelerometer reading sets the neutral pose. Press 1 while holding the phone
+comfortably to recalibrate. Small movements are filtered. If the sensor is
+unavailable, press * to switch to keypad mode.
 
 Sailfish OS grants motion-sensor access through the Camera permission for
 sandboxed apps. This game requests that permission to read the accelerometer;
@@ -28,8 +30,10 @@ it does not open or use the camera.
 
 ## Install on the phone
 
-Build the `.noarch.rpm` with `./build.sh`, then install it on the Callback 8020
-using the same sideloading steps as the other C64 games.
+Download the `.noarch.rpm` from [Releases](https://github.com/Myrcurial/harbour-breakout-c64/releases).
+
+1. In Settings, allow untrusted software.
+2. Copy the RPM to the phone and open it.
 
 ## Develop
 
