@@ -173,6 +173,27 @@ Item {
             game.save.disconnect(catcher)
         }
 
+        function test_mute_silences_effects_and_unmute_restores_them() {
+            reset()
+            var played = []
+            var catcher = function (name) { played.push(name) }
+            game.sound.connect(catcher)
+
+            keyClick(Qt.Key_NumberSign)
+            verify(game.muted)
+            keyClick(Qt.Key_Asterisk)
+            keyClick(Qt.Key_0)
+            compare(played.length, 0)
+
+            keyClick(Qt.Key_NumberSign)
+            verify(!game.muted)
+            game.state.ballReady = true
+            keyClick(Qt.Key_0)
+            compare(played.length, 1)
+            compare(played[0], "serve")
+            game.sound.disconnect(catcher)
+        }
+
         function test_screenshot() {
             reset()
             function capture(file) {

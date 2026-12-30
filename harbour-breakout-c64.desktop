@@ -5,7 +5,7 @@ Comment=Retro Breakout played by tilt or keypad
 Icon=harbour-breakout-c64
 Exec=sailfish-qml harbour-breakout-c64
 X-Nemo-Application-Type=silica-qt5
-X-CallRack-Version=1.0.2-1
+X-CallRack-Version=1.0.3-1
 
 [X-Sailjail]
 OrganizationName=com.github.myrcurial

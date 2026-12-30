@@ -50,6 +50,10 @@ Rectangle {
         save(JSON.stringify(state))
     }
 
+    function say(name) {
+        if (!muted) sound(name)
+    }
+
     function restore(text) {
         state = Logic.restore(text)
         phosphor = state.phosphor
@@ -91,7 +95,7 @@ Rectangle {
         if (Logic.serve(state)) {
             notice = "BALL SERVED"
             noticeTimer.restart()
-            sound("serve")
+            say("serve")
             refresh(true)
         }
         confirmNew = false
@@ -101,7 +105,7 @@ Rectangle {
         Logic.addQuarter(state)
         notice = "QUARTER! +3 LIVES"
         noticeTimer.restart()
-        sound("brick")
+        say("brick")
         confirmNew = false
         refresh(true)
     }
@@ -215,22 +219,22 @@ Rectangle {
         var event = Logic.step(state, dt)
         refresh(false, event === "brick" || event === "level")
         if (event === "brick") {
-            sound("brick")
+            say("brick")
             saveState()
         } else if (event === "life") {
             notice = "BALL LOST"
             noticeTimer.restart()
-            sound("life")
+            say("life")
             saveState()
         } else if (event === "level") {
             notice = "NEXT ROUND"
             noticeTimer.restart()
-            sound("brick")
+            say("brick")
             saveState()
         } else if (event === "over") {
             notice = "GAME OVER"
             noticeTimer.stop()
-            sound("over")
+            say("over")
             saveState()
         }
     }

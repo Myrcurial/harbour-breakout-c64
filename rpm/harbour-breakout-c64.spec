@@ -8,7 +8,7 @@
 
 Name:       harbour-breakout-c64
 Summary:    Retro C64-style Breakout
-Version:    1.0.2
+Version:    1.0.3
 Release:    1
 License:    MIT and OFL-1.1
 URL:        https://github.com/Myrcurial/harbour-breakout-c64
