@@ -20,7 +20,8 @@ Rectangle {
     property real paddleVelocity: 0
     property bool sensorReady: false
     property bool useSensors: true
-    property bool keyboardOverride: false
+    property bool sensorsStarted: false
+    property bool tiltMode: state.tiltMode
     property bool serveArmed: true
     property bool confirmNew: false
     property string notice: ""
@@ -45,6 +46,7 @@ Rectangle {
     function saveState() {
         state.muted = muted
         state.phosphor = phosphor
+        state.tiltMode = tiltMode
         save(JSON.stringify(state))
     }
 
@@ -52,11 +54,13 @@ Rectangle {
         state = Logic.restore(text)
         phosphor = state.phosphor
         muted = state.muted
+        tiltMode = state.tiltMode
         confirmNew = false
         notice = ""
         noticeTimer.stop()
-        keyboardOverride = false
         stopKeyboardMotion()
+        sensorsStarted = true
+        updateSensorEnabled()
         refresh(false, true)
     }
 
@@ -64,8 +68,8 @@ Rectangle {
         state = Logic.resetGame(state)
         state.phosphor = phosphor
         state.muted = muted
+        state.tiltMode = tiltMode
         confirmNew = false
-        keyboardOverride = false
         stopKeyboardMotion()
         notice = "NEW GAME"
         noticeTimer.restart()
@@ -95,7 +99,7 @@ Rectangle {
 
     function addCredit() {
         Logic.addQuarter(state)
-        notice = "QUARTER! +1 LIFE"
+        notice = "QUARTER! +3 LIVES"
         noticeTimer.restart()
         sound("brick")
         confirmNew = false
@@ -103,7 +107,7 @@ Rectangle {
     }
 
     function startKeyboardMove(direction) {
-        keyboardOverride = true
+        if (tiltMode) return
         if (direction < 0) leftHeld = true
         else rightHeld = true
         confirmNew = false
@@ -121,6 +125,7 @@ Rectangle {
     }
 
     function advanceKeyboardPaddle(dt) {
+        if (tiltMode) return
         var elapsed = Math.max(0, Math.min(dt || 0, 0.05))
         var direction = leftHeld === rightHeld ? 0 : leftHeld ? -1 : 1
         var acceleration = 1100
@@ -146,12 +151,26 @@ Rectangle {
         if (state.paddleX === previousX) paddleVelocity = 0
     }
 
+    function updateSensorEnabled() {
+        if (motionSensor.item) motionSensor.item.enabled = tiltMode
+    }
+
+    function toggleControlMode() {
+        tiltMode = !tiltMode
+        state.tiltMode = tiltMode
+        stopKeyboardMotion()
+        updateSensorEnabled()
+        confirmNew = false
+        notice = tiltMode ? "TILT MODE" : "KEYPAD MODE"
+        noticeTimer.restart()
+        refresh(true)
+    }
+
     function calibrateTilt() {
         if (sensorReady) {
             baselineX = smoothX
             baselineY = smoothY
             serveArmed = true
-            keyboardOverride = false
             stopKeyboardMotion()
             notice = "TILT ZEROED"
         } else {
@@ -163,6 +182,7 @@ Rectangle {
 
     function motionSample(x, y) {
         if (typeof x !== "number" || typeof y !== "number") return
+        if (!tiltMode) return
         if (!sensorReady) {
             smoothX = x
             smoothY = y
@@ -175,12 +195,7 @@ Rectangle {
             smoothY = smoothY * 0.78 + y * 0.22
         }
 
-        if (keyboardOverride && Math.abs(smoothX - baselineX) > 1.2) {
-            keyboardOverride = false
-            stopKeyboardMotion()
-        }
-        if (!keyboardOverride)
-            Logic.movePaddleFromTilt(state, smoothX, baselineX, 0.45, 3.6)
+        Logic.movePaddleFromTilt(state, smoothX, baselineX, 0.45, 3.6)
 
         var pitch = smoothY - baselineY
         if (Math.abs(pitch) < 0.8) serveArmed = true
@@ -224,8 +239,11 @@ Rectangle {
 
     Loader {
         id: motionSensor
-        source: screen.useSensors ? "AccelerometerInput.qml" : ""
-        onLoaded: item.sample.connect(screen.motionSample)
+        source: screen.useSensors && screen.sensorsStarted ? "AccelerometerInput.qml" : ""
+        onLoaded: {
+            item.enabled = screen.tiltMode
+            item.sample.connect(screen.motionSample)
+        }
         onStatusChanged: if (status === Loader.Error) {
             screen.notice = "USE D-PAD 7 / 9"
             noticeTimer.restart()
@@ -252,15 +270,18 @@ Rectangle {
         var key = event.key
         if (key === Qt.Key_Left || key === Qt.Key_7) {
             event.accepted = true
-            if (!event.isAutoRepeat) startKeyboardMove(-1)
+            if (!event.isAutoRepeat && !tiltMode) startKeyboardMove(-1)
         } else if (key === Qt.Key_Right || key === Qt.Key_9) {
             event.accepted = true
-            if (!event.isAutoRepeat) startKeyboardMove(1)
+            if (!event.isAutoRepeat && !tiltMode) startKeyboardMove(1)
         } else if (key === Qt.Key_0 || key === Qt.Key_Select ||
                    key === Qt.Key_Return || key === Qt.Key_Enter) {
             event.accepted = true
-            if (!event.isAutoRepeat) serveBall("key")
+            if (!event.isAutoRepeat && !tiltMode) serveBall("key")
         } else if (key === Qt.Key_Asterisk) {
+            event.accepted = true
+            if (!event.isAutoRepeat) toggleControlMode()
+        } else if (key === Qt.Key_5) {
             event.accepted = true
             if (!event.isAutoRepeat) addCredit()
         } else if (key === Qt.Key_1) {
@@ -404,7 +425,7 @@ Rectangle {
             text: {
                 screen.revision
                 return screen.state.over ? "GAME OVER" :
-                       screen.state.ballReady ? "TIP TO SERVE" : ""
+                       screen.state.ballReady ? (screen.tiltMode ? "TIP TO SERVE" : "PRESS OK TO SERVE") : ""
             }
             font.pixelSize: 13
             horizontalAlignment: Text.AlignHCenter
@@ -428,7 +449,7 @@ Rectangle {
             }
             PixelText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "PRESS * FOR A LIFE"
+                text: "PRESS 5 FOR +3 LIVES"
                 font.pixelSize: 8
                 color: screen.look.ink
             }
@@ -437,7 +458,7 @@ Rectangle {
 
     PixelText {
         x: 24; y: 547; width: 432; height: 18
-        text: screen.notice || (screen.sensorReady ? "ROLL + TIP TO PLAY" : "TILT SENSOR: USE 7 / 9")
+        text: screen.notice || (screen.tiltMode ? "TILT MODE: ROLL + TIP" : "KEYPAD MODE: HOLD 7 / 9")
         font.pixelSize: 10
         horizontalAlignment: Text.AlignHCenter
         color: screen.notice ? screen.look.ink : screen.look.dim
@@ -445,7 +466,8 @@ Rectangle {
 
     PixelText {
         x: 24; y: 571; width: 432; height: 18
-        text: "HOLD 7/9   0/OK SERVE   * LIFE   1 ZERO"
+        text: screen.tiltMode ? "ROLL + TIP SERVE   * SWITCH MODE"
+                              : "HOLD 7/9   0/OK SERVE   * SWITCH MODE"
         font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter
         color: screen.look.ink
@@ -453,7 +475,7 @@ Rectangle {
 
     PixelText {
         x: 24; y: 592; width: 432; height: 18
-        text: "2 NEW GAME   3 COLOR   # SOUND"
+        text: "5 +3 LIVES   1 ZERO   2 NEW   3 COLOR   # SOUND"
         font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter
         color: screen.look.ink

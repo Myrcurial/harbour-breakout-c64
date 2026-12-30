@@ -8,6 +8,7 @@ let game = L.createGame()
 assert.strictEqual(game.bricks.length, 60)
 assert.strictEqual(game.lives, 3)
 assert.strictEqual(game.ballReady, true)
+assert.strictEqual(game.tiltMode, true)
 
 const startX = game.paddleX
 L.movePaddle(game, -1)
@@ -34,7 +35,7 @@ assert.strictEqual(L.serve(game), false)
 game.score = 320
 game.bricks[0].alive = false
 L.addQuarter(game)
-assert.strictEqual(game.lives, 4)
+assert.strictEqual(game.lives, 6)
 assert.strictEqual(game.quarters, 1)
 assert.strictEqual(game.score, 320)
 assert.strictEqual(game.bricks[0].alive, false)
@@ -43,7 +44,7 @@ game.over = true
 game.lives = 0
 L.addQuarter(game)
 assert.strictEqual(game.over, false)
-assert.strictEqual(game.lives, 1)
+assert.strictEqual(game.lives, 3)
 assert.strictEqual(game.ballReady, true)
 assert.strictEqual(game.score, 320)
 assert.strictEqual(game.bricks[0].alive, false)
@@ -93,10 +94,13 @@ const restored = L.restore(JSON.stringify(game))
 assert.strictEqual(restored.level, 2)
 assert.strictEqual(restored.score, 10)
 assert.strictEqual(restored.bricks.length, 60)
+restored.tiltMode = false
+assert.strictEqual(L.restore(JSON.stringify(restored)).tiltMode, false)
 assert.strictEqual(L.restore("not json").lives, 3)
 
 const reset = L.resetGame(game)
 assert.strictEqual(reset.score, 0)
 assert.strictEqual(reset.best, game.best)
 assert.strictEqual(reset.level, 1)
+assert.strictEqual(reset.tiltMode, true)
 console.log("logic: all checks passed")

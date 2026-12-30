@@ -51,6 +51,7 @@ function createGame() {
         level: 1,
         muted: false,
         phosphor: false,
+        tiltMode: true,
         over: false,
         confirmNew: false
     }
@@ -62,6 +63,7 @@ function resetGame(oldGame) {
         game.best = oldGame.best || 0
         game.muted = !!oldGame.muted
         game.phosphor = !!oldGame.phosphor
+        game.tiltMode = oldGame.tiltMode !== false
     }
     return game
 }
@@ -109,12 +111,12 @@ function addQuarter(game) {
     if (!game) return
     game.quarters = (game.quarters || 0) + 1
     if (game.over || game.lives <= 0) {
-        game.lives = 1
+        game.lives = 3
         game.over = false
         attachBall(game)
         return
     }
-    game.lives += 1
+    game.lives += 3
 }
 
 function aliveCount(bricks) {
@@ -216,6 +218,7 @@ function restore(text) {
     game.level = Math.max(1, Number(saved.level) || 1)
     game.muted = !!saved.muted
     game.phosphor = !!saved.phosphor
+    game.tiltMode = saved.tiltMode !== false
     game.over = !!saved.over || game.lives === 0
     game.confirmNew = false
     return game

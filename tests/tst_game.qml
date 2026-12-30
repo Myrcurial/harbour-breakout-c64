@@ -14,11 +14,19 @@ Item {
 
         function reset() {
             game.restore("")
+            game.sensorReady = false
+            game.serveArmed = true
+            game.smoothX = game.smoothY = 0
+            game.baselineX = game.baselineY = 0
             game.forceActiveFocus()
         }
 
         function test_paddle_keys() {
             reset()
+            keyClick(Qt.Key_Asterisk)
+            verify(!game.tiltMode)
+            compare(game.state.lives, 3)
+            compare(game.state.quarters, 0)
             var center = game.state.paddleX
             function hold(key) {
                 keyPress(key)
@@ -40,6 +48,7 @@ Item {
 
         function test_key_release_decelerates_smoothly() {
             reset()
+            keyClick(Qt.Key_Asterisk)
             keyPress(Qt.Key_Left)
             game.advanceKeyboardPaddle(0.05)
             var firstMove = game.state.paddleX
@@ -61,9 +70,11 @@ Item {
 
         function test_ok_and_zero_serve() {
             reset()
+            keyClick(Qt.Key_Asterisk)
             keyClick(Qt.Key_0)
             verify(!game.state.ballReady)
             reset()
+            keyClick(Qt.Key_Asterisk)
             keyClick(Qt.Key_Select)
             verify(!game.state.ballReady)
         }
@@ -76,40 +87,63 @@ Item {
             verify(!game.state.ballReady)
         }
 
-        function test_keypad_override_until_roll_resumes_tilt() {
+        function test_star_switches_control_modes() {
             reset()
             game.motionSample(9.8, 9.8)
-            keyClick(Qt.Key_7)
-            var keypadPosition = game.state.paddleX
-            for (var i = 0; i < 5; i++) game.motionSample(9.8, 9.8)
-            compare(game.state.paddleX, keypadPosition)
-            for (var j = 0; j < 6; j++) game.motionSample(13.8, 9.8)
-            verify(!game.keyboardOverride)
-            verify(game.state.paddleX > keypadPosition)
+            var center = game.state.paddleX
+            keyClick(Qt.Key_0)
+            verify(game.state.ballReady)
+            keyClick(Qt.Key_Asterisk)
+            verify(!game.tiltMode)
+            var saved = ""
+            var catcher = function (json) { saved = json }
+            game.save.connect(catcher)
+            keyClick(Qt.Key_0)
+            verify(!game.state.ballReady)
+            game.save.disconnect(catcher)
+            verify(!JSON.parse(saved).tiltMode)
+
+            game.restore(saved)
+            verify(!game.tiltMode)
+            game.state.ballReady = true
+            game.state.vx = 0
+            game.state.vy = 0
+            game.motionSample(13.8, 9.8)
+            compare(game.state.paddleX, center)
+            keyClick(Qt.Key_Asterisk)
+            verify(game.tiltMode)
+            keyClick(Qt.Key_0)
+            verify(game.state.ballReady)
+            game.motionSample(13.8, 9.8)
+            game.motionSample(13.8, 15.0)
+            game.motionSample(13.8, 15.0)
+            game.motionSample(13.8, 15.0)
+            verify(!game.state.ballReady)
         }
 
-        function test_quarter_adds_life_without_reset() {
+        function test_five_adds_three_lives_without_reset() {
             reset()
             game.state.score = 230
             game.state.bricks[0].alive = false
             game.refresh(false)
-            keyClick(Qt.Key_Asterisk)
-            compare(game.state.lives, 4)
+            keyClick(Qt.Key_5)
+            compare(game.state.lives, 6)
+            verify(game.tiltMode)
             compare(game.state.score, 230)
             verify(!game.state.bricks[0].alive)
             compare(game.state.quarters, 1)
         }
 
-        function test_quarter_continues_game_over() {
+        function test_five_continues_game_over_with_three_lives() {
             reset()
             game.state.score = 480
             game.state.bricks[0].alive = false
             game.state.lives = 0
             game.state.over = true
             game.refresh(false)
-            keyClick(Qt.Key_Asterisk)
+            keyClick(Qt.Key_5)
             verify(!game.state.over)
-            compare(game.state.lives, 1)
+            compare(game.state.lives, 3)
             compare(game.state.score, 480)
             verify(!game.state.bricks[0].alive)
         }
@@ -141,9 +175,14 @@ Item {
 
         function test_screenshot() {
             reset()
-            var done = false
-            game.grabToImage(function (result) { done = result.saveToFile("tests/shot-breakout.png") })
-            tryVerify(function () { return done })
+            function capture(file) {
+                var done = false
+                game.grabToImage(function (result) { done = result.saveToFile(file) })
+                tryVerify(function () { return done })
+            }
+            capture("tests/shot-breakout-tilt.png")
+            game.toggleControlMode()
+            capture("tests/shot-breakout-keypad.png")
         }
     }
 }
