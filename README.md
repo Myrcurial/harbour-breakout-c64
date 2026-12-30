@@ -2,6 +2,10 @@
 
 Breakout with an 8-bit home computer look, made for the Commodore Callback 8020. Press * to switch between tilt and keypad control.
 
+| C64 blue | Green phosphor |
+| --- | --- |
+| ![C64 blue gameplay](docs/c64-blue.png) | ![Green phosphor gameplay](docs/green-phosphor.png) |
+
 ## Controls
 
 | Input | Does |
