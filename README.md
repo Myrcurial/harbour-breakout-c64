@@ -7,7 +7,7 @@ Breakout with an 8-bit home computer look, made for the Commodore Callback 8020.
 | Input | Does |
 | --- | --- |
 | Roll left/right | Move the paddle |
-| D-pad left/right or 7/9 | Move the paddle |
+| Hold D-pad left/right or 7/9 | Accelerate the paddle smoothly; release to coast to a stop |
 | Tip forward or backward | Serve the ball |
 | OK or 0 | Serve the ball |
 | * | Add a quarter and one life to this game |

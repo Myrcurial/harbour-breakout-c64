@@ -20,16 +20,43 @@ Item {
         function test_paddle_keys() {
             reset()
             var center = game.state.paddleX
-            keyClick(Qt.Key_7)
+            function hold(key) {
+                keyPress(key)
+                for (var i = 0; i < 3; i++) game.advanceKeyboardPaddle(0.05)
+                keyRelease(key)
+                for (var j = 0; j < 4; j++) game.advanceKeyboardPaddle(0.05)
+            }
+            hold(Qt.Key_7)
             verify(game.state.paddleX < center)
             var left = game.state.paddleX
-            keyClick(Qt.Key_Left)
+            hold(Qt.Key_Left)
             var dpadLeft = game.state.paddleX
             verify(dpadLeft < left)
-            keyClick(Qt.Key_9)
+            hold(Qt.Key_9)
             verify(game.state.paddleX > dpadLeft)
-            keyClick(Qt.Key_Right)
+            hold(Qt.Key_Right)
             compare(game.state.paddleX, center)
+        }
+
+        function test_key_release_decelerates_smoothly() {
+            reset()
+            keyPress(Qt.Key_Left)
+            game.advanceKeyboardPaddle(0.05)
+            var firstMove = game.state.paddleX
+            game.advanceKeyboardPaddle(0.05)
+            var secondMove = game.state.paddleX
+            verify(firstMove < 208)
+            verify(secondMove < firstMove)
+            verify(firstMove - secondMove > 0)
+
+            keyRelease(Qt.Key_Left)
+            var beforeCoast = game.state.paddleX
+            game.advanceKeyboardPaddle(0.05)
+            verify(game.state.paddleX < beforeCoast)
+            for (var i = 0; i < 8; i++) game.advanceKeyboardPaddle(0.05)
+            var stopped = game.state.paddleX
+            for (var j = 0; j < 4; j++) game.advanceKeyboardPaddle(0.05)
+            compare(game.state.paddleX, stopped)
         }
 
         function test_ok_and_zero_serve() {

@@ -40,7 +40,10 @@ Page {
         target: Qt.application
         onActiveChanged: {
             if (Qt.application.active) game.forceActiveFocus()
-            else game.saveState()
+            else {
+                game.stopKeyboardMotion()
+                game.saveState()
+            }
         }
     }
 }

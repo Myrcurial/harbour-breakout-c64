@@ -15,6 +15,9 @@ Rectangle {
     property real smoothY: 0
     property real baselineX: 0
     property real baselineY: 0
+    property bool leftHeld: false
+    property bool rightHeld: false
+    property real paddleVelocity: 0
     property bool sensorReady: false
     property bool useSensors: true
     property bool keyboardOverride: false
@@ -53,6 +56,7 @@ Rectangle {
         notice = ""
         noticeTimer.stop()
         keyboardOverride = false
+        stopKeyboardMotion()
         refresh(false, true)
     }
 
@@ -61,6 +65,8 @@ Rectangle {
         state.phosphor = phosphor
         state.muted = muted
         confirmNew = false
+        keyboardOverride = false
+        stopKeyboardMotion()
         notice = "NEW GAME"
         noticeTimer.restart()
         refresh(true, true)
@@ -96,11 +102,48 @@ Rectangle {
         refresh(true)
     }
 
-    function movePaddle(direction) {
-        Logic.movePaddle(state, direction)
+    function startKeyboardMove(direction) {
         keyboardOverride = true
+        if (direction < 0) leftHeld = true
+        else rightHeld = true
         confirmNew = false
-        refresh(true)
+    }
+
+    function endKeyboardMove(direction) {
+        if (direction < 0) leftHeld = false
+        else rightHeld = false
+    }
+
+    function stopKeyboardMotion() {
+        leftHeld = false
+        rightHeld = false
+        paddleVelocity = 0
+    }
+
+    function advanceKeyboardPaddle(dt) {
+        var elapsed = Math.max(0, Math.min(dt || 0, 0.05))
+        var direction = leftHeld === rightHeld ? 0 : leftHeld ? -1 : 1
+        var acceleration = 1100
+        var deceleration = 1650
+        var maximumSpeed = 320
+
+        if (direction !== 0) {
+            paddleVelocity = Math.max(-maximumSpeed,
+                                      Math.min(maximumSpeed, paddleVelocity + direction * acceleration * elapsed))
+        } else if (paddleVelocity > 0) {
+            paddleVelocity = Math.max(0, paddleVelocity - deceleration * elapsed)
+        } else if (paddleVelocity < 0) {
+            paddleVelocity = Math.min(0, paddleVelocity + deceleration * elapsed)
+        }
+
+        if (Math.abs(paddleVelocity) < 0.01) {
+            paddleVelocity = 0
+            return
+        }
+
+        var previousX = state.paddleX
+        Logic.movePaddle(state, paddleVelocity < 0 ? -1 : 1, Math.abs(paddleVelocity) * elapsed)
+        if (state.paddleX === previousX) paddleVelocity = 0
     }
 
     function calibrateTilt() {
@@ -109,6 +152,7 @@ Rectangle {
             baselineY = smoothY
             serveArmed = true
             keyboardOverride = false
+            stopKeyboardMotion()
             notice = "TILT ZEROED"
         } else {
             notice = "SENSOR NOT READY"
@@ -131,8 +175,10 @@ Rectangle {
             smoothY = smoothY * 0.78 + y * 0.22
         }
 
-        if (keyboardOverride && Math.abs(smoothX - baselineX) > 1.2)
+        if (keyboardOverride && Math.abs(smoothX - baselineX) > 1.2) {
             keyboardOverride = false
+            stopKeyboardMotion()
+        }
         if (!keyboardOverride)
             Logic.movePaddleFromTilt(state, smoothX, baselineX, 0.45, 3.6)
 
@@ -150,6 +196,7 @@ Rectangle {
         var now = Date.now()
         var dt = lastTick > 0 ? Math.min((now - lastTick) / 1000, 0.05) : 0.016
         lastTick = now
+        advanceKeyboardPaddle(dt)
         var event = Logic.step(state, dt)
         refresh(false, event === "brick" || event === "level")
         if (event === "brick") {
@@ -205,10 +252,10 @@ Rectangle {
         var key = event.key
         if (key === Qt.Key_Left || key === Qt.Key_7) {
             event.accepted = true
-            movePaddle(-1)
+            if (!event.isAutoRepeat) startKeyboardMove(-1)
         } else if (key === Qt.Key_Right || key === Qt.Key_9) {
             event.accepted = true
-            movePaddle(1)
+            if (!event.isAutoRepeat) startKeyboardMove(1)
         } else if (key === Qt.Key_0 || key === Qt.Key_Select ||
                    key === Qt.Key_Return || key === Qt.Key_Enter) {
             event.accepted = true
@@ -241,6 +288,16 @@ Rectangle {
         }
     }
 
+    Keys.onReleased: {
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_7) {
+            event.accepted = true
+            endKeyboardMove(-1)
+        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_9) {
+            event.accepted = true
+            endKeyboardMove(1)
+        }
+    }
+
     Rectangle {
         x: 16; y: 16; width: 448; height: 608
         color: screen.look.paper
@@ -249,14 +306,14 @@ Rectangle {
     }
 
     PixelText {
-        x: 28; y: 30; width: 424; height: 24
+        x: 28; y: 26; width: 424; height: 24
         text: "**** C64 BREAKOUT ****"
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: 14
     }
 
     Row {
-        x: 24; y: 62; spacing: 7
+        x: 24; y: 56; spacing: 7
         Repeater {
             model: [
                 { label: "SCORE" },
@@ -264,7 +321,7 @@ Rectangle {
                 { label: "LIVES" }
             ]
             Rectangle {
-                width: 136; height: 38
+                width: 136; height: 40
                 color: screen.look.cell
                 border.color: screen.look.dim
                 border.width: 2
@@ -272,31 +329,31 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 5
                     text: modelData.label
-                    font.pixelSize: 8
+                    font.pixelSize: 9
                     color: screen.look.dim
                 }
                 PixelText {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 19
+                    y: 20
                     text: {
                         screen.revision
                         if (index === 0) return screen.state.score
                         if (index === 1) return screen.state.best
                         return screen.state.lives
                     }
-                    font.pixelSize: 12
+                    font.pixelSize: 14
                 }
             }
         }
     }
 
     PixelText {
-        x: 34; y: 106; width: 412; height: 14
+        x: 34; y: 100; width: 412; height: 16
         text: {
             screen.revision
             return "ROUND " + screen.state.level + "     QUARTERS " + screen.state.quarters
         }
-        font.pixelSize: 9
+        font.pixelSize: 11
         horizontalAlignment: Text.AlignHCenter
     }
 
@@ -379,25 +436,25 @@ Rectangle {
     }
 
     PixelText {
-        x: 24; y: 550; width: 432; height: 16
+        x: 24; y: 547; width: 432; height: 18
         text: screen.notice || (screen.sensorReady ? "ROLL + TIP TO PLAY" : "TILT SENSOR: USE 7 / 9")
-        font.pixelSize: 9
+        font.pixelSize: 10
         horizontalAlignment: Text.AlignHCenter
         color: screen.notice ? screen.look.ink : screen.look.dim
     }
 
     PixelText {
-        x: 24; y: 575; width: 432; height: 22
-        text: "7/9 MOVE   0/OK SERVE   * LIFE   1 ZERO"
-        font.pixelSize: 7
+        x: 24; y: 571; width: 432; height: 18
+        text: "HOLD 7/9   0/OK SERVE   * LIFE   1 ZERO"
+        font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter
         color: screen.look.ink
     }
 
     PixelText {
-        x: 24; y: 594; width: 432; height: 14
+        x: 24; y: 592; width: 432; height: 18
         text: "2 NEW GAME   3 COLOR   # SOUND"
-        font.pixelSize: 7
+        font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter
         color: screen.look.ink
     }

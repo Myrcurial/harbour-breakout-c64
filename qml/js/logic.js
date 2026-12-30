@@ -17,7 +17,7 @@ function makeBricks() {
     var gapX = 4
     var gapY = 5
     var startX = (WIDTH - (columns * brickWidth + (columns - 1) * gapX)) / 2
-    var startY = 34
+    var startY = 18
 
     for (var row = 0; row < rows; row++) {
         for (var column = 0; column < columns; column++) {
