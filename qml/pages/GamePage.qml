@@ -14,6 +14,12 @@ Page {
         defaultValue: ""
     }
 
+    ConfigurationValue {
+        id: storedScores
+        key: "/apps/harbour-breakout-c64/highscores"
+        defaultValue: "[]"
+    }
+
     Loader {
         id: sounds
         source: "../Sounds.qml"
@@ -29,9 +35,11 @@ Page {
         anchors.centerIn: parent
         scale: Math.min(page.width / width, page.height / height)
         onSave: stored.value = json
+        onScoresSave: storedScores.value = json
         onSound: if (sounds.item) sounds.item.play(name)
         Component.onCompleted: {
             restore(stored.value)
+            restoreScores(storedScores.value)
             forceActiveFocus()
         }
     }

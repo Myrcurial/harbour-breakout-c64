@@ -27,8 +27,18 @@ Rectangle {
     property string notice: ""
     property bool phosphor: state.phosphor
     property bool muted: state.muted
+    property string arcadeMode: "splash"
+    property string returnMode: "splash"
+    property bool pauseAttract: false
+    property int attractStep: 0
+    property int credits: 0
+    property var highScores: []
+    property int pendingScore: 0
+    property string initials: "AAA"
+    property int initialIndex: 0
 
     signal save(string json)
+    signal scoresSave(string json)
     signal sound(string name)
 
     readonly property var look: phosphor ? {
@@ -52,6 +62,78 @@ Rectangle {
 
     function say(name) {
         if (!muted) sound(name)
+    }
+
+    function restoreScores(text) {
+        try {
+            var parsed = JSON.parse(text)
+            if (Array.isArray(parsed)) highScores = parsed.slice(0, 10)
+        } catch (e) {}
+    }
+
+    function qualifies(value) {
+        return value > 0 && (highScores.length < 10 || value > highScores[highScores.length - 1].score)
+    }
+
+    function saveHighScore() {
+        var entry = { initials: initials, score: pendingScore }
+        var next = highScores.slice(0)
+        next.push(entry)
+        next.sort(function (a, b) { return b.score - a.score })
+        highScores = next.slice(0, 10)
+        scoresSave(JSON.stringify(highScores))
+        arcadeMode = credits > 0 ? "ready" : "over"
+    }
+
+    function beginScoreEntry(value) {
+        if (!qualifies(value)) {
+            arcadeMode = credits > 0 ? "ready" : "over"
+            return
+        }
+        pendingScore = value
+        initials = "AAA"
+        initialIndex = 0
+        arcadeMode = "initials"
+    }
+
+    function adjustInitial(direction) {
+        var code = initials.charCodeAt(initialIndex) + direction
+        if (code > 90) code = 65
+        if (code < 65) code = 90
+        initials = initials.substring(0, initialIndex) + String.fromCharCode(code)
+                   + initials.substring(initialIndex + 1)
+    }
+
+    function confirmInitial() {
+        if (initialIndex < 2) initialIndex++
+        else saveHighScore()
+    }
+
+    function insertCredit() {
+        credits++
+        if (arcadeMode !== "playing" && arcadeMode !== "initials") {
+            arcadeMode = "ready"
+            pauseAttract = false
+            serveArmed = true
+        }
+    }
+
+    function startArcade() {
+        if (credits <= 0) return
+        credits--
+        state = Logic.resetGame(state)
+        state.phosphor = phosphor
+        state.muted = muted
+        state.tiltMode = tiltMode
+        stopKeyboardMotion()
+        arcadeMode = "playing"
+        refresh(true, true)
+    }
+
+    function cycleAttract() {
+        if (arcadeMode === "splash") arcadeMode = "attract"
+        else if (arcadeMode === "attract") arcadeMode = "highscores"
+        else arcadeMode = "splash"
     }
 
     function restore(text) {
@@ -92,6 +174,7 @@ Rectangle {
     }
 
     function serveBall(source) {
+        if (arcadeMode !== "playing") return
         if (Logic.serve(state)) {
             notice = "BALL SERVED"
             noticeTimer.restart()
@@ -199,12 +282,15 @@ Rectangle {
             smoothY = smoothY * 0.78 + y * 0.22
         }
 
+        if (arcadeMode !== "playing" && arcadeMode !== "ready") return
         Logic.movePaddleFromTilt(state, smoothX, baselineX, 0.45, 3.6)
 
         var pitch = smoothY - baselineY
         if (Math.abs(pitch) < 0.8) serveArmed = true
-        if (Math.abs(pitch) > 2.1 && serveArmed && state.ballReady && !state.over) {
+        if (Math.abs(pitch) > 2.1 && serveArmed
+                && (arcadeMode === "ready" || (!state.over && state.ballReady))) {
             serveArmed = false
+            if (arcadeMode === "ready") startArcade()
             serveBall("tilt")
         } else {
             refresh(false)
@@ -215,6 +301,7 @@ Rectangle {
         var now = Date.now()
         var dt = lastTick > 0 ? Math.min((now - lastTick) / 1000, 0.05) : 0.016
         lastTick = now
+        if (arcadeMode !== "playing") return
         advanceKeyboardPaddle(dt)
         var event = Logic.step(state, dt)
         refresh(false, event === "brick" || event === "level")
@@ -236,6 +323,7 @@ Rectangle {
             noticeTimer.stop()
             say("over")
             saveState()
+            beginScoreEntry(state.score)
         }
     }
 
@@ -270,8 +358,81 @@ Rectangle {
         }
     }
 
+    Timer {
+        id: arcadeTimer
+        interval: 2600
+        repeat: true
+        running: Qt.application.active && screen.arcadeMode !== "ready"
+                 && screen.arcadeMode !== "playing" && screen.arcadeMode !== "initials"
+                 && screen.arcadeMode !== "over" && !screen.pauseAttract
+        onTriggered: screen.cycleAttract()
+    }
+
+    Timer {
+        interval: 280
+        repeat: true
+        running: Qt.application.active && screen.arcadeMode === "attract"
+        onTriggered: screen.attractStep++
+    }
+
     Keys.onPressed: {
         var key = event.key
+        if (key === Qt.Key_4) {
+            event.accepted = true
+            if (event.isAutoRepeat) return
+            if (arcadeMode === "highscores") {
+                arcadeMode = returnMode
+                pauseAttract = false
+            }
+            else {
+                returnMode = arcadeMode
+                arcadeMode = "highscores"
+                pauseAttract = true
+            }
+            return
+        }
+        if (key === Qt.Key_6) {
+            event.accepted = true
+            if (!event.isAutoRepeat) insertCredit()
+            return
+        }
+        if (arcadeMode === "initials") {
+            event.accepted = true
+            if (event.isAutoRepeat) return
+            if (key === Qt.Key_7 || key === Qt.Key_Left) adjustInitial(-1)
+            else if (key === Qt.Key_9 || key === Qt.Key_Right) adjustInitial(1)
+            else if (key === Qt.Key_5 || key === Qt.Key_Select || key === Qt.Key_0
+                     || key === Qt.Key_Return || key === Qt.Key_Enter) confirmInitial()
+            return
+        }
+        if (arcadeMode === "highscores") {
+            event.accepted = true
+            arcadeMode = returnMode
+            pauseAttract = false
+            return
+        }
+        if (arcadeMode === "over") {
+            event.accepted = true
+            arcadeMode = "splash"
+            pauseAttract = false
+            return
+        }
+        if ((arcadeMode === "splash" || arcadeMode === "attract")
+                && key !== Qt.Key_1 && key !== Qt.Key_3 && key !== Qt.Key_Asterisk
+                && key !== Qt.Key_NumberSign) return
+        if (arcadeMode === "ready" && (key === Qt.Key_0 || key === Qt.Key_Select
+                || key === Qt.Key_Return || key === Qt.Key_Enter)) {
+            event.accepted = true
+            if (!event.isAutoRepeat) {
+                startArcade()
+                serveBall("key")
+            }
+            return
+        }
+        if (arcadeMode === "ready" && key === Qt.Key_5) return
+        if (arcadeMode !== "playing" && key !== Qt.Key_1 && key !== Qt.Key_2
+                && key !== Qt.Key_3 && key !== Qt.Key_5 && key !== Qt.Key_Asterisk
+                && key !== Qt.Key_NumberSign) return
         if (key === Qt.Key_Left || key === Qt.Key_7) {
             event.accepted = true
             if (!event.isAutoRepeat && !tiltMode) startKeyboardMove(-1)
@@ -461,27 +622,169 @@ Rectangle {
     }
 
     PixelText {
-        x: 24; y: 547; width: 432; height: 18
-        text: screen.notice || (screen.tiltMode ? "TILT MODE: ROLL + TIP" : "KEYPAD MODE: HOLD 7 / 9")
+        x: 24; y: 543; width: 432; height: 16
+        text: screen.notice || (screen.tiltMode ? "TILT MODE" : "KEYPAD MODE")
         font.pixelSize: 10
         horizontalAlignment: Text.AlignHCenter
         color: screen.notice ? screen.look.ink : screen.look.dim
     }
 
     PixelText {
-        x: 24; y: 571; width: 432; height: 18
-        text: screen.tiltMode ? "ROLL + TIP SERVE   * SWITCH MODE"
-                              : "HOLD 7/9   0/OK SERVE   * SWITCH MODE"
-        font.pixelSize: 9
+        objectName: "controlLinePrimary"
+        x: 32; y: 561; width: 416; height: 16
+        text: screen.tiltMode ? "ROLL TO MOVE" : "HOLD 7/9 TO MOVE"
+        font.pixelSize: 12
         horizontalAlignment: Text.AlignHCenter
         color: screen.look.ink
     }
 
     PixelText {
-        x: 24; y: 592; width: 432; height: 18
-        text: "5 +3 LIVES   1 ZERO   2 NEW   3 COLOR   # SOUND"
-        font.pixelSize: 9
+        objectName: "controlLineSecondary"
+        x: 32; y: 576; width: 416; height: 16
+        text: screen.tiltMode ? "TIP TO SERVE" : "OK/0 TO SERVE"
+        font.pixelSize: 12
         horizontalAlignment: Text.AlignHCenter
         color: screen.look.ink
+    }
+
+    PixelText {
+        objectName: "controlLineModes"
+        x: 32; y: 591; width: 416; height: 16
+        text: "* MODE   5 +3 LIVES   6 CREDIT"
+        font.pixelSize: 12
+        horizontalAlignment: Text.AlignHCenter
+        color: screen.look.ink
+    }
+
+    PixelText {
+        objectName: "controlLineActions"
+        x: 32; y: 606; width: 416; height: 16
+        text: "1 ZERO  2 NEW  3 COLOR  # SOUND"
+        font.pixelSize: 12
+        horizontalAlignment: Text.AlignHCenter
+        color: screen.look.ink
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        z: 10
+        visible: screen.arcadeMode !== "playing"
+        color: screen.look.paper
+        border.color: screen.look.ink
+        border.width: 3
+
+        MouseArea { anchors.fill: parent; onClicked: {} }
+
+        Column {
+            anchors.centerIn: parent
+            width: parent.width - 36
+            spacing: 22
+            PixelText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "**** C64 BREAKOUT ****"
+                font.pixelSize: 18
+            }
+            PixelText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: screen.arcadeMode === "attract" ? "BREAK THE BRICKS"
+                    : screen.arcadeMode === "highscores" ? "TOP 10 SCORES"
+                    : screen.arcadeMode === "ready" ? "READY PLAYER 1"
+                    : screen.arcadeMode === "initials" ? "NEW HIGH SCORE"
+                    : screen.arcadeMode === "over" ? "GAME OVER" : "INSERT COIN"
+                font.pixelSize: 14
+            }
+            Item {
+                width: parent.width
+                height: 190
+                visible: screen.arcadeMode === "attract"
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Repeater {
+                        model: 4
+                        Row {
+                            id: demoRow
+                            property int rowNumber: index
+                            spacing: 6
+                            Repeater {
+                                model: 7
+                                Rectangle {
+                                    width: 34; height: 14
+                                    color: ["#cc44cc", "#880000", "#ff7777", "#dd8855"][index % 4]
+                                    visible: (index + demoRow.rowNumber * 7 + screen.attractStep) % 25 > 3
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        x: 12 + (screen.attractStep * 11) % 145
+                        width: 78; height: 12
+                        color: screen.look.ink
+                    }
+                }
+                Rectangle {
+                    width: 12; height: 12; radius: 6
+                    color: screen.phosphor ? "#ffffff" : "#eeee77"
+                    x: 32 + (screen.attractStep * 29) % (parent.width - 48)
+                    y: 40 + (screen.attractStep * 17) % 95
+                }
+                PixelText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 164
+                    text: "ROLL OR STEER  SERVE"
+                    font.pixelSize: 10
+                }
+            }
+            Column {
+                width: parent.width
+                visible: screen.arcadeMode === "highscores"
+                spacing: 9
+                Repeater {
+                    model: 10
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 24
+                        PixelText { width: 28; text: (index + 1) + "."; font.pixelSize: 12 }
+                        PixelText {
+                            width: 80
+                            text: index < screen.highScores.length ? screen.highScores[index].initials : "---"
+                            font.pixelSize: 12
+                        }
+                        PixelText {
+                            width: 110
+                            horizontalAlignment: Text.AlignRight
+                            text: index < screen.highScores.length ? screen.highScores[index].score : "-----"
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+            }
+            PixelText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: screen.arcadeMode === "initials"
+                text: screen.initials.substring(0, screen.initialIndex) + "[" +
+                      screen.initials.charAt(screen.initialIndex) + "]" +
+                      screen.initials.substring(screen.initialIndex + 1) + "   " + screen.pendingScore
+                font.pixelSize: 14
+            }
+            PixelText {
+                objectName: "arcadePrompt"
+                anchors.horizontalCenter: parent.horizontalCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: screen.arcadeMode === "highscores" ? "4 BACK"
+                    : screen.arcadeMode === "initials" ? "7/9 LETTER   5 SELECT"
+                    : screen.arcadeMode === "ready" ? "PRESS OK OR 0 TO PLAY"
+                    : screen.arcadeMode === "over" ? "6 INSERT COIN"
+                    : screen.arcadeMode === "attract" ? "4 HIGH SCORES   6 INSERT COIN"
+                    : "6 INSERT COIN   4 HIGH SCORES"
+                font.pixelSize: 11
+            }
+            PixelText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: screen.arcadeMode === "ready"
+                text: "CREDITS " + screen.credits
+                font.pixelSize: 11
+            }
+        }
     }
 }
