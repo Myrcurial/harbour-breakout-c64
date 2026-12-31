@@ -15,6 +15,8 @@ Breakout with an 8-bit home computer look, made for the Commodore Callback 8020.
 | In keypad mode: hold D-pad left/right or 7/9 | Accelerate the paddle smoothly; release to coast to a stop |
 | In keypad mode: OK or 0 | Serve the ball |
 | * | Switch between tilt and keypad control |
+| 6 | Insert an arcade credit; serve to start a game |
+| 4 | Open or close the top-ten table without losing an active game |
 | 5 | Add a quarter and three lives to the current game |
 | 1 | Calibrate the current tilt as neutral |
 | 2, then 2 again | Start a new game |
@@ -27,6 +29,10 @@ mode, and keypad movement and serving are ignored in tilt mode. The first
 accelerometer reading sets the neutral pose. Press 1 while holding the phone
 comfortably to recalibrate. Small movements are filtered. If the sensor is
 unavailable, press * to switch to keypad mode.
+
+While idle, the title, brick preview and high-score table cycle. A qualifying
+game-over score asks for three initials: use 7/9 to change the selected letter
+and 5 to accept it. High scores are stored locally on this device.
 
 Sailfish OS grants motion-sensor access through the Camera permission for
 sandboxed apps. This game requests that permission to read the accelerometer;

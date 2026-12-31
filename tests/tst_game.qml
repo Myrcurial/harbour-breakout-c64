@@ -14,6 +14,7 @@ Item {
 
         function reset() {
             game.restore("")
+            game.arcadeMode = "playing"
             game.sensorReady = false
             game.serveArmed = true
             game.smoothX = game.smoothY = 0
@@ -87,6 +88,20 @@ Item {
             verify(!game.state.ballReady)
         }
 
+        function test_tilt_starts_from_ready_even_with_stale_game_state() {
+            reset()
+            game.state.ballReady = false
+            game.state.over = true
+            game.arcadeMode = "splash"
+            game.serveArmed = false
+            keyClick(Qt.Key_6)
+            compare(game.arcadeMode, "ready")
+            game.motionSample(9.8, 9.8)
+            for (var i = 0; i < 8; i++) game.motionSample(9.8, 15.0)
+            compare(game.arcadeMode, "playing")
+            verify(!game.state.ballReady)
+        }
+
         function test_star_switches_control_modes() {
             reset()
             game.motionSample(9.8, 9.8)
@@ -148,6 +163,41 @@ Item {
             verify(!game.state.bricks[0].alive)
         }
 
+        function test_coin_start_and_scores_preserve_active_game() {
+            reset()
+            game.arcadeMode = "splash"
+            keyClick(Qt.Key_0)
+            compare(game.arcadeMode, "splash")
+            keyClick(Qt.Key_6)
+            compare(game.arcadeMode, "ready")
+            keyClick(Qt.Key_0)
+            compare(game.arcadeMode, "playing")
+            verify(!game.state.ballReady)
+            keyClick(Qt.Key_4)
+            compare(game.arcadeMode, "highscores")
+            keyClick(Qt.Key_4)
+            compare(game.arcadeMode, "playing")
+            var activeScore = game.state.score
+            keyClick(Qt.Key_6)
+            compare(game.arcadeMode, "playing")
+            compare(game.credits, 1)
+            compare(game.state.score, activeScore)
+
+            var storedScores = ""
+            var scoreCatcher = function (json) { storedScores = json }
+            game.scoresSave.connect(scoreCatcher)
+            game.beginScoreEntry(250)
+            keyClick(Qt.Key_9)
+            keyClick(Qt.Key_5)
+            keyClick(Qt.Key_5)
+            keyClick(Qt.Key_5)
+            compare(game.highScores.length, 1)
+            compare(game.highScores[0].initials, "BAA")
+            compare(game.highScores[0].score, 250)
+            compare(JSON.parse(storedScores)[0].score, 250)
+            game.scoresSave.disconnect(scoreCatcher)
+        }
+
         function test_new_game_requires_two_presses() {
             reset()
             game.state.score = 240
@@ -204,6 +254,22 @@ Item {
             capture("tests/shot-breakout-tilt.png")
             game.toggleControlMode()
             capture("tests/shot-breakout-keypad.png")
+            game.arcadeMode = "attract"
+            capture("tests/shot-breakout-attract.png")
+            game.arcadeMode = "ready"
+            var primary = findChild(game, "controlLinePrimary")
+            var secondary = findChild(game, "controlLineSecondary")
+            var modes = findChild(game, "controlLineModes")
+            var actions = findChild(game, "controlLineActions")
+            var prompt = findChild(game, "arcadePrompt")
+            compare(prompt.text, "PRESS OK OR 0 TO PLAY")
+            for (var i = 0; i < 4; i++) {
+                var line = [primary, secondary, modes, actions][i]
+                compare(line.font.pixelSize, 12)
+                verify(line.x >= 16 && line.x + line.width <= 464)
+                verify(line.paintedWidth <= line.width)
+            }
+            capture("tests/shot-breakout-ready.png")
         }
     }
 }
