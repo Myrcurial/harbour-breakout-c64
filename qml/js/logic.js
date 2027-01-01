@@ -107,18 +107,6 @@ function movePaddleFromTilt(game, readingX, baselineX, deadZone, range) {
     if (game.ballReady) game.ballX = game.paddleX
 }
 
-function addQuarter(game) {
-    if (!game) return
-    game.quarters = (game.quarters || 0) + 1
-    if (game.over || game.lives <= 0) {
-        game.lives = 3
-        game.over = false
-        attachBall(game)
-        return
-    }
-    game.lives += 3
-}
-
 function aliveCount(bricks) {
     var count = 0
     for (var i = 0; i < bricks.length; i++) if (bricks[i].alive) count++
