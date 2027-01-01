@@ -136,33 +136,6 @@ Item {
             verify(!game.state.ballReady)
         }
 
-        function test_five_adds_three_lives_without_reset() {
-            reset()
-            game.state.score = 230
-            game.state.bricks[0].alive = false
-            game.refresh(false)
-            keyClick(Qt.Key_5)
-            compare(game.state.lives, 6)
-            verify(game.tiltMode)
-            compare(game.state.score, 230)
-            verify(!game.state.bricks[0].alive)
-            compare(game.state.quarters, 1)
-        }
-
-        function test_five_continues_game_over_with_three_lives() {
-            reset()
-            game.state.score = 480
-            game.state.bricks[0].alive = false
-            game.state.lives = 0
-            game.state.over = true
-            game.refresh(false)
-            keyClick(Qt.Key_5)
-            verify(!game.state.over)
-            compare(game.state.lives, 3)
-            compare(game.state.score, 480)
-            verify(!game.state.bricks[0].alive)
-        }
-
         function test_coin_start_and_scores_preserve_active_game() {
             reset()
             game.arcadeMode = "splash"

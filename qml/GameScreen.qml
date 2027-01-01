@@ -184,15 +184,6 @@ Rectangle {
         confirmNew = false
     }
 
-    function addCredit() {
-        Logic.addQuarter(state)
-        notice = "QUARTER! +3 LIVES"
-        noticeTimer.restart()
-        say("brick")
-        confirmNew = false
-        refresh(true)
-    }
-
     function startKeyboardMove(direction) {
         if (tiltMode) return
         if (direction < 0) leftHeld = true
@@ -429,9 +420,8 @@ Rectangle {
             }
             return
         }
-        if (arcadeMode === "ready" && key === Qt.Key_5) return
         if (arcadeMode !== "playing" && key !== Qt.Key_1 && key !== Qt.Key_2
-                && key !== Qt.Key_3 && key !== Qt.Key_5 && key !== Qt.Key_Asterisk
+                && key !== Qt.Key_3 && key !== Qt.Key_Asterisk
                 && key !== Qt.Key_NumberSign) return
         if (key === Qt.Key_Left || key === Qt.Key_7) {
             event.accepted = true
@@ -446,9 +436,6 @@ Rectangle {
         } else if (key === Qt.Key_Asterisk) {
             event.accepted = true
             if (!event.isAutoRepeat) toggleControlMode()
-        } else if (key === Qt.Key_5) {
-            event.accepted = true
-            if (!event.isAutoRepeat) addCredit()
         } else if (key === Qt.Key_1) {
             event.accepted = true
             if (!event.isAutoRepeat) calibrateTilt()

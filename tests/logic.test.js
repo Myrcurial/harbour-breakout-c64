@@ -2,7 +2,7 @@ const assert = require("assert")
 const fs = require("fs")
 const path = require("path")
 const source = fs.readFileSync(path.join(__dirname, "../qml/js/logic.js"), "utf8").replace(".pragma library", "")
-const L = new Function(source + "; return { createGame, resetGame, serve, movePaddle, movePaddleFromTilt, addQuarter, step, restore, PADDLE_Y, BALL_RADIUS, WIDTH, HEIGHT }")()
+const L = new Function(source + "; return { createGame, resetGame, serve, movePaddle, movePaddleFromTilt, step, restore, PADDLE_Y, BALL_RADIUS, WIDTH, HEIGHT }")()
 
 let game = L.createGame()
 assert.strictEqual(game.bricks.length, 60)
@@ -31,23 +31,6 @@ assert.strictEqual(L.serve(game), true)
 assert.strictEqual(game.ballReady, false)
 assert.ok(game.vy < 0)
 assert.strictEqual(L.serve(game), false)
-
-game.score = 320
-game.bricks[0].alive = false
-L.addQuarter(game)
-assert.strictEqual(game.lives, 6)
-assert.strictEqual(game.quarters, 1)
-assert.strictEqual(game.score, 320)
-assert.strictEqual(game.bricks[0].alive, false)
-
-game.over = true
-game.lives = 0
-L.addQuarter(game)
-assert.strictEqual(game.over, false)
-assert.strictEqual(game.lives, 3)
-assert.strictEqual(game.ballReady, true)
-assert.strictEqual(game.score, 320)
-assert.strictEqual(game.bricks[0].alive, false)
 
 game = L.createGame()
 game.ballX = 8

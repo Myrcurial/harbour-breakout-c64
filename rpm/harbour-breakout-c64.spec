@@ -5,10 +5,14 @@
 %define _source_payload w9.gzdio
 %define _build_id_links none
 %define __os_install_post %{nil}
+# rpm >= 6 stamps rpmlib(LargeFiles), which Sailfish's rpm 4.x cannot provide
+# and the phone then refuses the package with a generic install error.
+# Building in format-4 mode keeps the classic rpmlib deps the device accepts.
+%define _rpmformat 4
 
 Name:       harbour-breakout-c64
 Summary:    Retro C64-style Breakout
-Version:    1.0.6
+Version:    1.0.7
 Release:    1
 License:    MIT and OFL-1.1
 URL:        https://github.com/Myrcurial/harbour-breakout-c64
@@ -27,9 +31,11 @@ and keypad support for the Commodore Callback 8020.
 %install
 mkdir -p %{buildroot}%{_datadir}/%{name}
 cp -r %{_srcdir}/qml %{buildroot}%{_datadir}/%{name}/qml
-install -D -m 644 %{_srcdir}/%{name}.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
+mkdir -p %{buildroot}%{_datadir}/applications
+install -m 644 %{_srcdir}/%{name}.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
 for size in 86 108 128 172; do
-    install -D -m 644 %{_srcdir}/icons/$size.png \
+    mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps
+    install -m 644 %{_srcdir}/icons/$size.png \
         %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/%{name}.png
 done
 
